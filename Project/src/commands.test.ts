@@ -24,6 +24,8 @@ test('worker discovers its username, registers and executes only supported Teleg
     { id: '12d1bec0-110c-4ef0-ba29-dd8aacfe2e6a', method: 'getUpdates', payload: {} },
     { id: '26e6042f-61ea-4119-99d4-d56bbbcfc207', method: 'answerCallbackQuery', payload: { callback_query_id: 'callback-1' } },
     { id: '36e6042f-61ea-4119-99d4-d56bbbcfc207', method: 'editMessageText', payload: { chat_id: 1234, message_id: 42, text: 'Готово' } },
+    { id: '46e6042f-61ea-4119-99d4-d56bbbcfc207', method: 'getChat', payload: { chat_id: '@test_channel' } },
+    { id: '56e6042f-61ea-4119-99d4-d56bbbcfc207', method: 'getChat', payload: { chat_id: '123' } },
   ];
   const request: typeof fetch = async (input, options) => {
     const url = new URL(String(input));
@@ -32,6 +34,7 @@ test('worker discovers its username, registers and executes only supported Teleg
       vendorCalls.push(action);
       vendorPayloads.set(action, JSON.parse(String(options?.body)));
       if (action === 'getMe') return Response.json({ ok: true, result: { id: 123456, is_bot: true, username: 'inferred_test_bot' } });
+      if (action === 'getChat') return Response.json({ok:true,result:{id:-1009,type:'channel',title:'Канал',invite_link:'private'}});
       if (action === 'getChatMember') return Response.json({ ok: true, result: { status: 'restricted', is_member: true, user: { name: 'private' } } });
       return Response.json({ ok: true, result: { message_id: 42, text: 'private' } });
     }
@@ -41,7 +44,7 @@ test('worker discovers its username, registers and executes only supported Teleg
     return new Response(null, { status: 204 });
   };
   await runBotCommands(config, signal, request, message => warnings.push(message));
-  assert.deepEqual(vendorCalls, ['getMe', 'getChatMember', 'sendMessage', 'answerCallbackQuery', 'editMessageText']);
+  assert.deepEqual(vendorCalls, ['getMe', 'getChatMember', 'sendMessage', 'answerCallbackQuery', 'editMessageText', 'getChat']);
   assert.deepEqual(vendorPayloads.get('sendMessage'), commands[1]!.payload);
   assert.deepEqual(vendorPayloads.get('editMessageText'), { ...commands[4]!.payload, reply_markup: { inline_keyboard: [] } });
   assert.deepEqual(apiCalls[0]?.payload, { id: 123456, username: 'inferred_test_bot' });
@@ -50,5 +53,7 @@ test('worker discovers its username, registers and executes only supported Teleg
   assert.deepEqual(results.get(commands[0]!.id), { ok: true, result: { status: 'restricted', is_member: true } });
   assert.deepEqual(results.get(commands[1]!.id), { ok: true, result: { message_id: 42 } });
   assert.deepEqual(results.get(commands[2]!.id), { ok: false });
+  assert.deepEqual(results.get(commands[5]!.id), { ok:true, result:{id:-1009,type:'channel',title:'Канал'} });
+  assert.deepEqual(results.get(commands[6]!.id), { ok:false });
   assert.deepEqual(warnings, []);
 });

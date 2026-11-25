@@ -3,7 +3,7 @@ import type { BotConfig } from './config.js';
 import { getBotIdentity, telegram, type BotIdentity } from './telegram.js';
 
 type TelegramCommand = { id: string; method: string; payload: Record<string, unknown> };
-type CommandResult = { ok: false } | { ok: true; result?: { status: string; is_member?: boolean } | { message_id: number } };
+type CommandResult = { ok: false } | { ok: true; result?: { status: string; is_member?: boolean } | { message_id: number } | { id: number; type: string; title: string } };
 type LoginButton = { text: string; callback_data: string };
 
 function positiveId(value: unknown): value is number {
@@ -59,6 +59,12 @@ export async function runBotCommands(config: BotConfig, signal: AbortSignal, req
         && (payload.text === undefined || (typeof payload.text === 'string' && payload.text.length <= 200))) {
         await telegram(config.token, method, { callback_query_id: payload.callback_query_id, text: payload.text }, vendorSignal, request);
         return { ok: true };
+      }
+      if (method === 'getChat' && typeof payload?.chat_id === 'string' && /^@[a-z][a-z0-9_]{3,31}$/i.test(payload.chat_id)) {
+        const chat = await telegram<{id:number; type:string; title:string}>(config.token, method, {chat_id:payload.chat_id}, vendorSignal, request);
+        if (Number.isSafeInteger(chat?.id) && chat.id < 0 && ['group','supergroup','channel'].includes(chat.type) && typeof chat.title === 'string' && chat.title.trim()) {
+          return {ok:true, result:{id:chat.id, type:chat.type, title:chat.title.trim().slice(0,128)}};
+        }
       }
       if (method === 'getChatMember' && typeof payload?.chat_id === 'string' && /^-[1-9]\d{0,15}$/.test(payload.chat_id)
         && positiveId(payload.user_id)) {
