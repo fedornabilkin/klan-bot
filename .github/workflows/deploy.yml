@@ -51,7 +51,6 @@ jobs:
 
   image:
     name: Образ
-    needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -91,7 +90,7 @@ jobs:
 
   deploy:
     name: Продакшен
-    needs: image
+    needs: [checks, image]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: production

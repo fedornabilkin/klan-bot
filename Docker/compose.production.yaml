@@ -12,6 +12,7 @@ services:
     environment:
       NODE_ENV: production
       BOT_STATE_FILE: /var/lib/klan-bot/offset.json
+      BOT_STARTUP_READY_FILE: /tmp/klan-bot-poll-ready
     networks:
       - production
     volumes:

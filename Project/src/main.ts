@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { writeFile } from 'node:fs/promises';
 import { readConfig } from './config.js';
 import { fileOffsetStore } from './state.js';
 import { createWorker } from './worker.js';
@@ -14,8 +15,11 @@ async function main() {
   const stop = () => controller.abort();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+  const readyFile = process.env.BOT_STARTUP_READY_FILE;
   const tasks = [
-    createWorker(config, fileOffsetStore(config.stateFile)).run(controller.signal),
+    createWorker(config, fileOffsetStore(config.stateFile), {
+      onPollingReady: readyFile ? () => writeFile(readyFile, '', { mode: 0o600 }) : undefined,
+    }).run(controller.signal),
     runBotCommands(config, controller.signal),
   ];
   try {
