@@ -40,32 +40,25 @@ service_start() {
 }
 
 service_verify() {
-  local container snapshot first_snapshot attempt ready=0
+  local container snapshot first_snapshot attempt
   container=$(compose ps --all --quiet bot) || return
   if [[ -z "$container" || "$container" == *$'\n'* ]]; then
     printf '%s\n' 'Expected exactly one production bot container.' >&2
     return 1
   fi
   first_snapshot=''
-  # force-recreate gives this worker a fresh writable container layer.
-  for attempt in {0..30}; do
+  for attempt in {0..6}; do
     snapshot=$(docker inspect --format '{{.State.Running}} {{.State.Restarting}} {{.RestartCount}} {{.State.StartedAt}}' "$container") || return
     if [[ "$snapshot" != 'true false 0 '* || ( -n "$first_snapshot" && "$snapshot" != "$first_snapshot" ) ]]; then
       printf '%s\n' 'Bot exited or restarted during the startup observation.' >&2
       return 1
     fi
     first_snapshot=$snapshot
-    if (( ready )); then
-      printf '%s\n' 'The new bot completed its first Telegram poll and is running without restarts.'
-      return 0
-    fi
-    if (( attempt < 30 )); then
-      if docker exec "$container" test -f /tmp/klan-bot-poll-ready; then ready=1; fi
-      sleep 1 || return
+    if (( attempt < 6 )); then
+      sleep 5 || return
     fi
   done
-  printf '%s\n' 'The new bot did not confirm its first Telegram poll within the startup window.' >&2
-  return 1
+  printf '%s\n' 'Bot process stayed running for 30 seconds without restart. Telegram delivery is not verified by this check.'
 }
 
 service_stop() {

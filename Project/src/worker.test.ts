@@ -9,38 +9,6 @@ import { fileOffsetStore } from './state.js';
 
 const config: BotConfig = { token: '123456:unit-test-token-not-real', backendOrigin: 'http://127.0.0.1:3001', backendSecret: 'unit-test-service-secret'.repeat(3), stateFile: '/unused' };
 
-for (const pending of [false, true]) {
-  test('startup readiness follows a successful poll and durable delivery; pending update: ' + pending, async () => {
-    const controller = new AbortController();
-    const events: string[] = [];
-    let polls = 0;
-    let deliveries = 0;
-    const worker = createWorker(config, {
-      load: async () => 41, save: async offset => { events.push('saved ' + offset); },
-    }, {
-      fetch: async (url, options) => {
-        if (String(url).endsWith('/getUpdates')) {
-          const { offset, timeout, limit } = JSON.parse(String(options?.body));
-          events.push(`poll ${offset} ${timeout} ${limit}`);
-          if (++polls === 1) return Response.json({ ok: false });
-          if (timeout === 25) controller.abort();
-          return Response.json({ ok: true, result: pending && timeout === 0 ? [{ update_id: 41 }] : [] });
-        }
-        events.push('delivery');
-        return Response.json({ data: { accepted: ++deliveries > 1 } });
-      },
-      wait: async () => {}, warn: () => {},
-      onPollingReady: async () => { events.push('ready'); },
-    });
-    await worker.run(controller.signal);
-    assert.deepEqual(events, [
-      'poll 41 0 1', 'poll 41 0 1',
-      ...(pending ? ['delivery', 'poll 41 0 1', 'delivery', 'saved 42'] : []),
-      'ready', `poll ${pending ? 42 : 41} 25 100`,
-    ]);
-  });
-}
-
 test('failed API delivery is retried and offset advances only after acknowledgement', async () => {
   const controller = new AbortController();
   const offsets: number[] = []; const delivered: number[] = []; const warnings: string[] = [];

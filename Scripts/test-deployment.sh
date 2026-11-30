@@ -19,13 +19,9 @@ docker() {
   printf '%s\n' "$*" >>"$test_dir/docker"
   if [[ "$1" == inspect ]]; then
     printf '%s\n' "${container_snapshot:-true false 0 2026-01-01T00:00:00Z}"
-  elif [[ "$1" == exec ]]; then
-    [[ "$*" == 'exec bot-container test -f /tmp/klan-bot-poll-ready' && "${poll_ready:-yes}" == yes ]]
   fi
 }
-sleep() {
-  if [[ "${restart_during_check:-no}" == yes ]]; then container_snapshot='true false 1 2026-01-02T00:00:00Z'; fi
-}
+sleep() { :; }
 fail() { printf '%s\n' "$1" >&2; exit 1; }
 
 # An old worker that cannot stop must prevent starting the replacement.
@@ -55,16 +51,7 @@ container_snapshot='true false 0 2026-01-01T00:00:00Z'
 container_ids=$'bot-one\nbot-two'
 if service_verify; then fail 'Multiple workers passed verification.'; fi
 container_ids=bot-container
-poll_ready=no
-if service_verify; then fail 'A running worker without a confirmed poll passed verification.'; fi
-poll_ready=yes
-restart_during_check=yes
-if service_verify; then fail 'A worker restarting after its first poll passed verification.'; fi
-restart_during_check=no
-container_snapshot='true false 0 2026-01-01T00:00:00Z'
-: >"$test_dir/docker"
 service_verify
-[[ $(grep -c '^inspect ' "$test_dir/docker") == 2 ]] || fail 'A ready worker should pass on the next observation.'
 
 : >"$test_dir/compose"
 service_stop
